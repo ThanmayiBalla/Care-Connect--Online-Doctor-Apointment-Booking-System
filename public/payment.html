@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head><link rel="stylesheet" href="style.css"><title>Payment</title></head>
+<body>
+    <div class="card" id="box">
+        <h2>Payment</h2>
+        <p>Consultation Fee: $50</p>
+        <button onclick="pay()">Confirm Payment</button>
+    </div>
+    <script>
+        async function pay() {
+            const id = new URLSearchParams(window.location.search).get('id');
+            const res = await fetch('/pay', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ id })
+            });
+            const data = await res.json();
+            if(data.success) {
+                const r = data.receipt;
+                box.innerHTML = `
+                    <h3>Receipt</h3>
+                    <p><b>Patient ID:</b> ${r.patientId}</p>
+                    <p><b>Doctor:</b> ${r.doctorName}</p>
+                    <p><b>Time:</b> ${new Date(r.bookingTime).toLocaleString()}</p>
+                    <p>Status: PAID ✅</p>
+                    <button onclick="window.print()">Print</button>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

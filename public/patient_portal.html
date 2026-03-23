@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CareConnect | Patient Portal</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        body { background: #f4f7f6; font-family: 'Segoe UI', sans-serif; margin: 0; }
+        .container { max-width: 1100px; margin: 20px auto; padding: 20px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        .card { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        
+        /* Doctor & Appointment Cards */
+        .doctor-card, .appt-card { border-left: 5px solid #3498db; margin-bottom: 15px; padding: 15px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05); border-radius: 8px; }
+        .doctor-card { display: flex; justify-content: space-between; align-items: center; }
+        .appt-card { border-left-color: #2ecc71; }
+
+        /* Badges */
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .status-Approved { background: #e3fdf0; color: #2ecc71; }
+        .status-Pending { background: #fff9e6; color: #f1c40f; }
+
+        /* Buttons */
+        .btn-book { background: #3498db; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        .btn-op { background: #6c757d; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .btn-rx { background: #3498db; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .btn-pay { background: #2ecc71; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+
+        /* Modals */
+        .modal-overlay { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); }
+        .modal-content { background: white; margin: 5% auto; padding: 30px; width: 400px; border-radius: 15px; text-align: center; }
+
+        /* Slot Grid */
+        .slot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px; }
+        .slot-btn { padding: 8px; border: 1px solid #3498db; background: white; color: #3498db; border-radius: 5px; cursor: pointer; font-size: 12px; }
+        .slot-btn.disabled { background: #eee; border-color: #ccc; color: #999; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div id="bookingModal" class="modal-overlay">
+    <div class="modal-content">
+        <h3 id="modal-doc-name">Select Time Slot</h3>
+        <p id="modal-hosp-name" style="color: #666; font-size: 14px;"></p>
+        <div id="slot-container"></div>
+        <button onclick="closeModal('bookingModal')" style="margin-top:20px; color:#e74c3c; border:none; background:none; cursor:pointer;">Cancel</button>
+    </div>
+</div>
+
+<div id="paymentModal" class="modal-overlay">
+    <div class="modal-content">
+        <div id="payment-view">
+            <i class="fas fa-credit-card" style="font-size: 40px; color: #2ecc71; margin-bottom: 10px;"></i>
+            <h3>Consultation Fee</h3>
+            <p>Pay <b>$20.00</b> to unlock your medical prescription.</p>
+            <button onclick="processFakePayment()" style="background:#2ecc71; color:white; border:none; padding:12px; width:100%; border-radius:8px; cursor:pointer; font-weight:bold; margin-top:10px;">Confirm Payment</button>
+        </div>
+        <div id="success-view" style="display: none;">
+            <i class="fas fa-check-circle" style="font-size: 50px; color: #2ecc71;"></i>
+            <h3>Payment Successful!</h3>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+        <h2>Welcome, <span id="patient-name-display">Patient</span> 🏥</h2>
+        <button onclick="logout()" style="background: #e74c3c; color:white; border:none; padding:10px 20px; border-radius:8px; cursor:pointer;">Logout</button>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3><i class="fas fa-user-md"></i> Available Doctors</h3>
+            <div id="doctor-list-container"><p>Loading...</p></div>
+        </div>
+
+        <div class="card">
+            <h3><i class="fas fa-calendar-alt"></i> My Appointments</h3>
+            <div id="my-appointments-container"><p>Loading...</p></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_URL = 'http://localhost:5000';
+    const token = localStorage.getItem('token');
+    let pendingPaymentId = null;
+
+    if (!token) window.location.href = 'index.html';
+
+    async function init() {
+        document.getElementById('patient-name-display').innerText = localStorage.getItem('userName') || 'User';
+        loadDoctors();
+        loadMyAppointments();
+    }
+
+    async function loadDoctors() {
+        const res = await fetch(`${API_URL}/doctors`, { headers: { 'Authorization': 'Bearer ' + token } });
+        const data = await res.json();
+        document.getElementById('doctor-list-container').innerHTML = data.doctors.map(doc => `
+            <div class="doctor-card">
+                <div>
+                    <strong>Dr. ${doc.name}</strong><br>
+                    <small>${doc.specialization} | ${doc.hospitalName}</small><br>
+                    <small style="color:#888;"><i class="fas fa-map-marker-alt"></i> ${doc.hospitalAddress || 'Main Branch'}</small>
+                </div>
+                <button class="btn-book" onclick="showTimeSlots('${doc.userId}', '${doc.name}', '${doc.hospitalName}')">Book</button>
+            </div>
+        `).join('');
+    }
+
+    async function showTimeSlots(docId, docName, hospName) {
+        const date = new Date().toISOString().split('T')[0];
+        document.getElementById('modal-doc-name').innerText = "Dr. " + docName;
+        document.getElementById('modal-hosp-name').innerText = hospName + " (" + date + ")";
+        
+        const res = await fetch(`${API_URL}/doctor/${docId}/availability?date=${date}`, { headers: { 'Authorization': 'Bearer ' + token } });
+        const { bookedSlots, emergencySlots } = await res.json();
+
+        const times = ["09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"];
+        let html = `<div class="slot-grid">`;
+        times.forEach(t => {
+            const isUnavailable = bookedSlots.includes(t) || (emergencySlots && emergencySlots.includes(t));
+            if (isUnavailable) {
+                html += `<button class="slot-btn disabled" disabled>${t}</button>`;
+            } else {
+                html += `<button class="slot-btn" onclick="confirmBooking('${docId}', '${docName}', '${hospName}', '${t}', '${date}')">${t}</button>`;
+            }
+        });
+        document.getElementById('slot-container').innerHTML = html + `</div>`;
+        document.getElementById('bookingModal').style.display = 'block';
+    }
+
+    async function confirmBooking(docId, docName, hospName, slot, date) {
+        const res = await fetch(`${API_URL}/appointments/book`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ doctorId: docId, doctorName: docName, hospitalName: hospName, slot, date })
+        });
+        const data = await res.json();
+        if (data.success) {
+            alert("Appointment Booked! Token: " + data.patientShortId);
+            closeModal('bookingModal');
+            loadMyAppointments();
+        }
+    }
+
+    async function loadMyAppointments() {
+        const res = await fetch(`${API_URL}/patient/my-appointments`, { headers: { 'Authorization': 'Bearer ' + token } });
+        const data = await res.json();
+        document.getElementById('my-appointments-container').innerHTML = data.appointments.map(a => `
+            <div class="appt-card">
+                <div style="display:flex; justify-content:space-between;">
+                    <strong>Dr. ${a.doctorName}</strong>
+                    <span class="status-badge status-${a.status}">${a.status}</span>
+                </div>
+                <p style="font-size:12px; color:#666; margin:5px 0;">Slot: ${a.slot} | Token: ${a.patientShortId}</p>
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <button class="btn-op" onclick='downloadOPTicket(${JSON.stringify(a)})'><i class="fas fa-ticket-alt"></i> OP Ticket</button>
+                    ${a.prescription ? (a.paymentStatus === 'Paid' ? 
+                        `<button class="btn-rx" onclick='downloadPrescription(${JSON.stringify(a)})'><i class="fas fa-file-pdf"></i> Prescription</button>` : 
+                        `<button class="btn-pay" onclick="openPaymentModal('${a._id}')">Pay to Unlock Rx</button>`) : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function downloadOPTicket(appt) {
+        const element = document.createElement('div');
+        element.innerHTML = `
+            <div style="padding:40px; border:10px solid #3498db; font-family:sans-serif;">
+                <h1 style="text-align:center;">CareConnect OP Ticket</h1>
+                <hr>
+                <h2>Token Number: ${appt.patientShortId}</h2>
+                <p><b>Patient:</b> ${appt.patientName}</p>
+                <p><b>Doctor:</b> Dr. ${appt.doctorName}</p>
+                <p><b>Hospital:</b> ${appt.hospitalName}</p>
+                <p><b>Time:</b> ${appt.date} at ${appt.slot}</p>
+                <p style="margin-top:30px; font-size:12px; color:gray;">Please present this ticket at the reception desk.</p>
+            </div>`;
+        html2pdf().from(element).set({ filename: `OP_Ticket_${appt.patientShortId}.pdf` }).save();
+    }
+
+    function downloadPrescription(appt) {
+        const element = document.createElement('div');
+        element.innerHTML = `
+            <div style="padding:40px; font-family:sans-serif;">
+                <h1 style="color:#3498db; border-bottom:2px solid #3498db;">Medical Prescription</h1>
+                <p><b>Patient:</b> ${appt.patientName} | <b>Date:</b> ${appt.date}</p>
+                <p><b>Doctor:</b> Dr. ${appt.doctorName} (${appt.hospitalName})</p>
+                <div style="margin:30px 0; padding:20px; background:#f9f9f9; border-radius:10px;">
+                    <h3>Prescribed Medicine:</h3>
+                    <p style="font-size:18px;">${appt.prescription}</p>
+                </div>
+                <p style="color:gray; font-size:12px;">Verification ID: ${appt.verificationId || 'N/A'}</p>
+            </div>`;
+        html2pdf().from(element).set({ filename: `Prescription_${appt.patientShortId}.pdf` }).save();
+    }
+
+    async function processFakePayment() {
+        await fetch(`${API_URL}/appointment/${pendingPaymentId}/pay`, { method: 'PATCH', headers: { 'Authorization': 'Bearer ' + token } });
+        document.getElementById('payment-view').style.display = 'none';
+        document.getElementById('success-view').style.display = 'block';
+        setTimeout(() => { closeModal('paymentModal'); loadMyAppointments(); }, 2000);
+    }
+
+    function openPaymentModal(id) { pendingPaymentId = id; document.getElementById('paymentModal').style.display = 'block'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+    init();
+</script>
+</body>
+</html>

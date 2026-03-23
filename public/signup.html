@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CareConnect | Sign Up</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .error { color: #ffb3b3; font-size: 12px; margin-top: -5px; margin-bottom: 10px; text-align: left; }
+        .login-card label {
+            display: block;
+            text-align: left;
+            color: white;
+            font-size: 13px;
+            margin: 10px 0 5px 5px;
+        }
+        /* Hidden fields for doctors */
+        #doctorFields {
+            display: none;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            margin-top: 15px;
+            padding-top: 10px;
+        }
+        select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.9);
+            margin-bottom: 15px;
+            font-family: inherit;
+        }
+    </style>
+</head>
+<body class="login-page-body">
+
+    <div class="login-card" style="margin-top: 50px; margin-bottom: 50px;">
+        <h2 id="formTitle"><i class="fas fa-user-plus"></i> Sign Up</h2>
+        <p style="color: rgba(255,255,255,0.8); font-size: 14px; margin-bottom: 20px;">Create your CareConnect account</p>
+
+        <form id="signupForm">
+            <label>I am a:</label>
+            <select id="role" onchange="toggleDoctorFields()">
+                <option value="patient">Patient</option>
+                <option value="doctor">Doctor</option>
+            </select>
+
+            <div class="input-group">
+                <i class="fas fa-user icon"></i>
+                <input type="text" id="name" placeholder="Full Name" required>
+            </div>
+            <div id="nameError" class="error"></div>
+
+            <div class="input-group">
+                <i class="fas fa-envelope icon"></i>
+                <input type="email" id="email" placeholder="Email Address" required>
+            </div>
+            <div id="emailError" class="error"></div>
+
+            <div id="doctorFields">
+                <div class="input-group">
+                    <i class="fas fa-hospital icon"></i>
+                    <input type="text" id="hospitalName" placeholder="Hospital Name">
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-map-marker-alt icon"></i>
+                    <input type="text" id="hospitalAddress" placeholder="Hospital Full Address">
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-stethoscope icon"></i>
+                    <input type="text" id="specialization" placeholder="Specialization (e.g. Cardiology)">
+                </div>
+            </div>
+
+            <div class="input-group">
+                <i class="fas fa-phone icon"></i>
+                <input type="tel" id="phone" placeholder="Phone Number" required>
+            </div>
+            <div id="phoneError" class="error"></div>
+
+            <div class="input-group">
+                <i class="fas fa-lock icon"></i>
+                <input type="password" id="password" placeholder="Create Password" required>
+            </div>
+            <div id="passwordError" class="error"></div>
+
+            <div class="input-group">
+                <i class="fas fa-shield-alt icon"></i>
+                <input type="password" id="confirmPassword" placeholder="Confirm Password" required>
+            </div>
+            <div id="confirmError" class="error"></div>
+
+            <button type="submit" class="btn-login">Create Account</button>
+        </form>
+
+        <div class="links" style="margin-top: 20px;">
+            <p style="color: white; font-size: 14px;">Already have an account? 
+                <a href="index.html" style="color: #64b5f6; text-decoration: none; font-weight: bold;">Login</a>
+            </p>
+        </div>
+    </div>
+
+<script>
+// Toggle additional fields if "Doctor" is selected
+function toggleDoctorFields() {
+    const role = document.getElementById("role").value;
+    const docFields = document.getElementById("doctorFields");
+    const inputs = docFields.querySelectorAll("input");
+
+    if (role === "doctor") {
+        docFields.style.display = "block";
+        // Ensure doctor fields are required when visible
+        inputs.forEach(input => input.required = true);
+    } else {
+        docFields.style.display = "none";
+        // Remove requirement when hidden so patients can submit
+        inputs.forEach(input => {
+            input.required = false;
+            input.value = ""; // Clear values if toggled back to patient
+        });
+    }
+}
+
+document.getElementById("signupForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    // Clear previous errors
+    document.querySelectorAll(".error").forEach(el => el.textContent = "");
+
+    const role = document.getElementById("role").value;
+    const name = document.getElementById("name").value.trim();
+    const email = document.getElementById("email").value.trim();
+    const phone = document.getElementById("phone").value.trim();
+    const password = document.getElementById("password").value;
+    const confirmPassword = document.getElementById("confirmPassword").value;
+
+    // Doctor Specific Data
+    const hospitalName = document.getElementById("hospitalName").value.trim();
+    const hospitalAddress = document.getElementById("hospitalAddress").value.trim();
+    const specialization = document.getElementById("specialization").value.trim();
+
+    // Validation
+    if(password.length < 6){ 
+        document.getElementById("passwordError").textContent = "Password must be at least 6 characters"; 
+        return; 
+    }
+    if(password !== confirmPassword){ 
+        document.getElementById("confirmError").textContent = "Passwords do not match"; 
+        return; 
+    }
+
+    // Build Payload
+    const payload = { 
+        name, 
+        email, 
+        phone, 
+        password, 
+        role 
+    };
+
+    // Add doctor info ONLY if role is doctor
+    if (role === 'doctor') {
+        payload.hospitalName = hospitalName;
+        payload.hospitalAddress = hospitalAddress;
+        payload.specialization = specialization;
+    }
+
+    try {
+        const res = await fetch('http://localhost:5000/register', {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        
+        if (data.success || res.status === 201) {
+            alert("Registration successful! You can now login.");
+            window.location.href = "index.html"; 
+        } else {
+            alert("Error: " + data.message);
+        }
+    } catch (err) {
+        console.error("Signup Error:", err);
+        alert("Server connection failed. Ensure your backend is running on port 5000.");
+    }
+});
+</script>
+
+</body>
+</html>

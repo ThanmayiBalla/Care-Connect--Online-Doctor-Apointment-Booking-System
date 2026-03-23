@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CareConnect Login</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page-body">
+    <div class="login-card">
+        <h2>CareConnect</h2>
+        <p>Login to your account</p>
+        <select id="role">
+            <option value="patient">Patient</option>
+            <option value="doctor">Doctor</option>
+        </select>
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="pass" placeholder="Password">
+
+        <button onclick="auth('login')">Login</button>
+        
+        <p style="margin-top: 15px; font-size: 14px;">
+            New user? <a href="signup.html" style="color: #3498db; text-decoration: none; font-weight: bold;">Create an Account</a>
+        </p>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:5000";
+
+        async function auth(type) {
+            const role = document.getElementById("role").value;
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("pass").value;
+
+            let body = { email, password, role };
+
+            try {
+                const res = await fetch(`${API_URL}/${type}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body)
+                });
+
+                const data = await res.json();
+
+                if (data.success || res.status === 200) {
+                    localStorage.setItem("token", data.token);
+                    localStorage.setItem("userName", data.name); 
+                    window.location.href = data.role === "doctor" ? "doctor_portal.html" : "patient_portal.html";
+                } else {
+                    alert(data.message || "Login failed");
+                }
+            } catch (err) {
+                console.error("Connection Error:", err);
+                alert("Server is not responding. Make sure your backend is running.");
+            }
+        }
+    </script>
+</body>
+</html>

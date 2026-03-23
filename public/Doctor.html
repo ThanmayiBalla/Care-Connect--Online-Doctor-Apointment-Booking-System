@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CareConnect | Doctor Portal</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        /* Specific Styles for Doctor Dashboard */
+        .status-Approved { color: #2ecc71; font-weight: bold; }
+        .status-Cancelled { color: #e74c3c; font-weight: bold; }
+        .status-Pending { color: #f1c40f; font-weight: bold; }
+        
+        .action-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-confirm { background: #2ecc71 !important; width: auto; padding: 6px 12px; font-size: 12px; }
+        .btn-cancel { background: #e74c3c !important; width: auto; padding: 6px 12px; font-size: 12px; }
+        .btn-prescribe { background: #3498db !important; width: auto; padding: 6px 12px; font-size: 12px; }
+
+        .stat-card {
+            background: white; padding: 20px; border-radius: 10px;
+            border-left: 5px solid #1f6fd6; box-shadow: 0 4px 6px rgba(0,0,0,0.05); text-align: left;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0;
+            width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: white; margin: 5% auto; padding: 30px;
+            border-radius: 15px; width: 60%; max-width: 700px; box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+            position: relative;
+        }
+        textarea { width: 100%; height: 120px; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; resize: none; font-family: inherit; }
+        
+        /* Signature Pad */
+        #sig-canvas { border: 1px dashed #ccc; background: #fafafa; border-radius: 8px; cursor: crosshair; width: 100%; touch-action: none; }
+    </style>
+</head>
+<body>
+
+<div class="patient-container">
+    <div class="welcome-card">
+        <div>
+            <h1>Dr. <span id="doc-name-display">Physician</span>'s Portal 🩺</h1>
+            <p><i class="fas fa-hospital"></i> <span id="hosp-name">Loading Hospital...</span> | <i class="fas fa-clock"></i> Emergency: <span id="emergency-slot">--:--</span> <button onclick="editEmergency()" style="font-size: 12px; padding: 4px 8px; margin-left: 10px;">Edit</button></p>
+        </div>
+        <button onclick="logout()" class="logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </div>
+
+    <div class="grid-container" style="margin-bottom: 30px;">
+        <div class="stat-card">
+            <small style="color: #666;">Total Appointments</small>
+            <h2 id="total-count">0</h2>
+        </div>
+        <div class="stat-card" style="border-left-color: #f1c40f;">
+            <small style="color: #666;">Pending Approval</small>
+            <h2 id="pending-count">0</h2>
+        </div>
+        <div class="stat-card" style="border-left-color: #6c5ce7;">
+            <small style="color: #666;">Tele-Health Status</small>
+            <div style="margin-top: 5px;"><span class="live-dot"></span> <b>System Ready</b></div>
+        </div>
+    </div>
+
+    <div class="card" style="text-align: left; background: white;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3><i class="fas fa-calendar-check"></i> Appointment Manager</h3>
+            <input type="text" id="patientSearch" placeholder="Search patient..." onkeyup="filterTable()" style="width: 250px; padding: 10px; border-radius: 20px; border: 1px solid #ddd;">
+        </div>
+
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Patient Name</th>
+                        <th>Time Slot</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="prescModal" class="modal">
+    <div class="modal-content" id="printablePrescription">
+        <h2 id="modalTitle" style="color: #1f6fd6;"><i class="fas fa-file-medical"></i> Prescription</h2>
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
+        
+        <label><b>Clinical Advice & Medication:</b></label>
+        <textarea id="prescText" placeholder="Enter medicines, dosage, and duration..."></textarea>
+        
+        <div id="historySection" style="margin-top: 15px; display: none;">
+            <label><b><i class="fas fa-history"></i> Previous History:</b></label>
+            <div id="historyList" style="max-height: 100px; overflow-y: auto; background: #f8f9fa; padding: 10px; border-radius: 8px; font-size: 13px; margin-top: 5px;"></div>
+        </div>
+
+        <div style="margin-top: 15px;">
+            <label><b>Doctor's Signature:</b></label>
+            <canvas id="sig-canvas" height="100"></canvas>
+            <button onclick="clearSignature()" style="background:none; color:red; width:auto; font-size:11px; border:none; cursor:pointer;">Clear Signature</button>
+        </div>
+
+        <div id="verify-footer" style="margin-top: 20px; padding-top: 10px; border-top: 1px solid #eee; font-size: 10px; color: #888; display: flex; justify-content: space-between;">
+            <div>
+                <p>Verify ID: <span id="v-id">--</span></p>
+                <p>Issued: <span id="v-time">--</span></p>
+            </div>
+            <div style="text-align: right;">
+                <p>CareConnect Verified Prescription</p>
+                <p>Generated Electronically</p>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;" class="no-print">
+            <button onclick="closeModal()" style="background: #95a5a6; width: auto;">Cancel</button>
+            <button onclick="downloadPDF()" style="background: #e67e22; width: auto;"><i class="fas fa-download"></i> PDF</button>
+            <button onclick="savePrescription()" style="background: #2ecc71; width: auto;"><i class="fas fa-paper-plane"></i> Save & Send</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('token');
+    let selectedApptId = null;
+    let canvas, ctx, drawing = false;
+
+    async function load() {
+        if (!token) { window.location.href = "index.html"; return; }
+        const docName = localStorage.getItem('userName') || "Doctor";
+        document.getElementById('doc-name-display').innerText = docName;
+
+        try {
+            // Fetch Profile for Hospital & Emergency Details
+            const profileRes = await fetch('http://localhost:3000/doctors', { headers: { 'Authorization': 'Bearer ' + token } });
+            const doctors = await profileRes.json();
+            const myProfile = doctors.find(d => d.name === docName);
+            if (myProfile) {
+                document.getElementById('hosp-name').innerText = myProfile.hospitalName;
+                document.getElementById('emergency-slot').innerText = myProfile.emergencyTime;
+            }
+
+            // Fetch Schedule
+            const res = await fetch('http://localhost:3000/doctor/schedule', { headers: { 'Authorization': 'Bearer ' + token } });
+            const data = await res.json();
+
+            if (data.success) {
+                updateStats(data.schedule);
+                renderTable(data.schedule);
+            }
+        } catch (err) { console.error(err); }
+    }
+
+    function renderTable(schedule) {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = schedule.map(a => `
+            <tr class="patient-row">
+                <td><strong>${a.patientName}</strong><br><small>${new Date(a.appointmentDate).toLocaleDateString()}</small></td>
+                <td>${a.appointmentTime || a.slot}</td>
+                <td><span class="status-badge status-${a.status}">${a.status}</span></td>
+                <td>
+                    <div class="action-btns">
+                        ${a.status === 'Pending' ? `
+                            <button class="btn-confirm" onclick="updateStatus('${a._id}', 'Approved')">Approve</button>
+                            <button class="btn-cancel" onclick="updateStatus('${a._id}', 'Cancelled')">Reject</button>
+                        ` : ''}
+                        ${a.status === 'Approved' ? `
+                            <button class="btn-video" onclick="startCall('${a.patientName}')"><i class="fas fa-video"></i> Call</button>
+                            <button class="btn-prescribe" onclick="openModal('${a._id}', '${a.patientName}')"><i class="fas fa-pen"></i> Prescription</button>
+                        ` : ''}
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    // Modal & History Logic
+    async function openModal(apptId, patientName) {
+        selectedApptId = apptId;
+        document.getElementById('modalTitle').innerHTML = `<i class="fas fa-file-medical"></i> Prescription for ${patientName}`;
+        document.getElementById('prescModal').style.display = "block";
+        
+        // Security Data
+        document.getElementById('v-id').innerText = "CC-" + Math.random().toString(36).substr(2, 9).toUpperCase();
+        document.getElementById('v-time').innerText = new Date().toLocaleString();
+
+        // Load History
+        const historyList = document.getElementById('historyList');
+        const historySection = document.getElementById('historySection');
+        try {
+            const res = await fetch(`http://localhost:3000/patient/history/${apptId}`, { headers: { 'Authorization': 'Bearer ' + token } });
+            const data = await res.json();
+            if (data.success && data.history.length > 0) {
+                historySection.style.display = "block";
+                historyList.innerHTML = data.history.map(h => `<div style="margin-bottom:5px; border-bottom:1px solid #eee;">${h.prescription} <br><small>${new Date(h.createdAt).toLocaleDateString()}</small></div>`).join('');
+            } else { historySection.style.display = "none"; }
+        } catch (e) { historySection.style.display = "none"; }
+
+        setTimeout(initSignature, 100);
+    }
+
+    // Signature Logic
+    function initSignature() {
+        canvas = document.getElementById("sig-canvas");
+        ctx = canvas.getContext("2d");
+        ctx.strokeStyle = "#222"; ctx.lineWidth = 2;
+        const getPos = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            return { x: (e.clientX || e.touches[0].clientX) - rect.left, y: (e.clientY || e.touches[0].clientY) - rect.top };
+        };
+        const start = (e) => { drawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); };
+        const move = (e) => { if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); };
+        const stop = () => { drawing = false; };
+        canvas.addEventListener("mousedown", start); canvas.addEventListener("mousemove", move); window.addEventListener("mouseup", stop);
+        canvas.addEventListener("touchstart", start); canvas.addEventListener("touchmove", move); canvas.addEventListener("touchend", stop);
+    }
+
+    function clearSignature() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+    // Download PDF
+    function downloadPDF() {
+        const element = document.getElementById("printablePrescription");
+        const buttons = element.querySelector(".no-print");
+        buttons.style.display = "none";
+        
+        const opt = { margin: 10, filename: 'Prescription.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } };
+        html2pdf().set(opt).from(element).save().then(() => { buttons.style.display = "flex"; });
+    }
+
+    async function savePrescription() {
+        const text = document.getElementById('prescText').value;
+        if (!text) return alert("Please enter clinical advice.");
+        try {
+            const res = await fetch(`http://localhost:3000/appointment/prescribe/${selectedApptId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ prescription: text })
+            });
+            const data = await res.json();
+            if (data.success) { alert("Prescription saved and sent to patient!"); closeModal(); }
+        } catch (err) { alert("Error saving prescription."); }
+    }
+
+    async function updateStatus(id, newStatus) {
+        if(!confirm(`Confirm ${newStatus}?`)) return;
+        await fetch(`http://localhost:3000/appointment/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            body: JSON.stringify({ status: newStatus })
+        });
+        load();
+    }
+
+    function startCall(patientName) {
+        const room = patientName.replace(/\s+/g, '-').toLowerCase();
+        window.open(`https://meet.jit.si/CareConnect-${room}`, '_blank');
+    }
+
+    function closeModal() { document.getElementById('prescModal').style.display = "none"; clearSignature(); document.getElementById('prescText').value=""; }
+    function updateStats(schedule) {
+        document.getElementById('total-count').innerText = schedule.length;
+        document.getElementById('pending-count').innerText = schedule.filter(a => a.status === 'Pending').length;
+    }
+    function filterTable() {
+        const input = document.getElementById("patientSearch").value.toLowerCase();
+        document.querySelectorAll(".patient-row").forEach(row => {
+            row.style.display = row.cells[0].innerText.toLowerCase().includes(input) ? "" : "none";
+        });
+    }
+    async function editEmergency() {
+        const newTime = prompt("Enter new emergency time (e.g. 9pm-11pm):");
+        if (!newTime) return;
+        try {
+            const res = await fetch('http://localhost:3000/doctor/update-emergency', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ emergencyTime: newTime })
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('emergency-slot').innerText = newTime;
+                alert("Emergency time updated!");
+            } else {
+                alert(data.message);
+            }
+        } catch (err) {
+            alert("Error updating emergency time.");
+        }
+    }
+    function logout() { localStorage.clear(); window.location.href = 'index.html'; }
+    window.onload = load;
+</script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+/* =========================================
+   1. GLOBAL RESET & BASE STYLES
+   ========================================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center; 
+    padding: 20px;
+    background: #f4f7f6;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: #333;
+    line-height: 1.6;
+}
+
+/* Background image ONLY for login/signup pages */
+body.login-page-body {
+    background: url("healthcare-bg.jpg") center/cover no-repeat fixed;
+}
+
+/* =========================================
+   2. CONTAINERS & CARDS
+   ========================================= */
+
+/* Glass Login Card */
+.login-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 40px;
+    background: rgba(255, 255, 255, 0.15); 
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 24px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+    text-align: center;
+}
+
+.login-card h1 {
+    color: black;
+    font-size: 2rem;
+    margin-bottom: 8px;
+}
+
+.login-card h2 {
+    color: black;
+    font-size: 2rem;
+    margin-bottom: 8px;
+}
+
+.login-card p {
+    color: black;
+    margin-bottom: 24px;
+}
+
+/* Dashboard Containers */
+.dashboard-container, .patient-container {
+    align-self: flex-start; 
+    width: 100%;
+    max-width: 1100px;
+    padding: 30px;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.05);
+    margin-bottom: 40px;
+}
+
+/* Header UI for Portals */
+.welcome-card, .doctor-info-card {
+    background: linear-gradient(135deg, #1f6fd6, #124a91);
+    color: white;
+    padding: 30px;
+    border-radius: 14px;
+    margin-bottom: 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* =========================================
+   3. INPUTS & FORM ELEMENTS
+   ========================================= */
+
+input, select, textarea {
+    width: 100%;
+    padding: 12px 16px;
+    margin: 10px 0;
+    border: 1px solid #e1e8ed;
+    border-radius: 10px;
+    font-size: 16px;
+    transition: 0.2s border-color;
+}
+
+input:focus, select:focus {
+    outline: none;
+    border-color: #1f6fd6;
+}
+
+/* Special Login Inputs */
+.login-card input, .login-card select {
+    background: rgba(255, 255, 255, 0.1) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: black !important;
+}
+
+.login-card input::placeholder {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+/* =========================================
+   4. TABLES & STATUS BADGES
+   ========================================= */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 25px;
+}
+
+th {
+    background: #f8fafd;
+    color: #666;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    padding: 15px;
+}
+
+td {
+    padding: 18px 15px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.status-badge {
+    padding: 6px 14px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-block;
+}
+
+/* Color Palette for Appointments */
+.status-approved, .status-Approved { background: #e6fcf5; color: #0ca678; border: 1px solid #c3fae8; }
+.status-pending, .status-Pending { background: #fff9db; color: #f08c00; border: 1px solid #fff3bf; }
+.status-cancelled, .status-Cancelled { background: #fff5f5; color: #fa5252; border: 1px solid #ffe3e3; }
+
+/* =========================================
+   5. BOOKING DASHBOARD & MODAL
+   ========================================= */
+
+.modal {
+    display: none; 
+    position: fixed; 
+    z-index: 3000; 
+    left: 0; top: 0; 
+    width: 100%; height: 100%; 
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+    animation: fadeIn 0.3s ease;
+}
+
+.modal-content {
+    background: #fdfdfe;
+    margin: 5vh auto;
+    padding: 40px;
+    border-radius: 24px;
+    width: 90%;
+    max-width: 850px;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.2);
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+/* Hospital Selector Card */
+.hospital-card {
+    background: white;
+    border: 1px solid #eef2f7;
+    border-radius: 18px;
+    padding: 24px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: 0.3s;
+    border-left: 6px solid #2ecc71;
+}
+
+.hospital-card:hover {
+    transform: translateX(5px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+}
+
+/* Slot Selection Grid */
+.booking-flow-container .slot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 15px;
+}
+
+/* =========================================
+   6. UI BUTTONS
+   ========================================= */
+button {
+    background: #1f6fd6;
+    color: white;
+    border: none;
+    padding: 14px 24px;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s all;
+}
+
+button:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}
+
+.btn-secondary {
+    background: #eef2f7;
+    color: #1f6fd6;
+}
+
+.btn-emergency {
+    background: #ff4d4d;
+    box-shadow: 0 4px 15px rgba(255, 77, 77, 0.3);
+    animation: pulse 2s infinite;
+}
+
+/* =========================================
+   7. ANIMATIONS
+   ========================================= */
+@keyframes pulse {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0.7); }
+    70% { transform: scale(1.03); box-shadow: 0 0 0 12px rgba(255, 77, 77, 0); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 77, 77, 0); }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+/* =========================================
+   8. SIGNATURE CANVAS
+   ========================================= */
+#sig-canvas {
+    border: 2px dashed #d1d9e0;
+    background: #fdfdfe;
+    border-radius: 12px;
+    width: 100%;
+    margin-top: 15px;
+}
